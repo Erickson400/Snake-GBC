@@ -115,7 +115,7 @@ def create_title_palette():
         for i in range(len(palette_shades)):
                 print(f"New Palettes {i}: {palette_shades[i]}")
 
-        with Path("assets/title_fade_in_palette.bin").open("wb") as file:
+        with Path("assets/title_fade_in_palettes.bin").open("wb") as file:
                 for palette in palette_shades:
                         palette.write_to(file)
         

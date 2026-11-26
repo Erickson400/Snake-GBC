@@ -1,7 +1,7 @@
 INCLUDE "hardware.inc"
 INCLUDe "macros.inc"
 
-enum_exported Tile, 0x8000, 16
+enum Tile, 0x8000, 16
         enum_value Ground        ; 0x8000
         enum_value Water         ; 0x8010
         enum_value Pickup        ; 0x8020
