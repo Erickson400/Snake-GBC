@@ -6,6 +6,7 @@
 #include <gb/cgb.h>
 #include <gb/hardware.h>
 #include <gbdk/incbin.h>
+#include <gbdk/emu_debug.h>
 
 // My library for more readable code.
 // Includes nessesary modules for anything GBC.
@@ -28,4 +29,4 @@
 #define DISPLAY_BKG_TILEMAP1 rLCDC |= LCDCF_BG9C00
 #define DISPLAY_BKG_TILEDATA_BLOCKS01 rLCDC |= LCDCF_BG8000
 #define DISPLAY_BKG_TILEDATA_BLOCKS21 rLCDC &= ~LCDCF_BG8000
-
+#define IS_IN_HBLANK ((rSTAT & 0b11) == 0)

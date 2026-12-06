@@ -152,9 +152,55 @@ static void set_tile_to_snake(uint8_t x, uint8_t y, const SnakeTileType snake_ti
     }
 }
 
-static void spawn_apple(void) {
-    static List empty_tiles;        // Tiles the apple can spawn in.
+static void get_random_apple_position(void) {
+    SWITCH_TO_VRAM0;
+    DISPLAY_BKG_TILEMAP0;
 
+    static uint8_t y = 0;
+    static uint8_t x = 0;
+    static uint8_t * tile_ptr;
+    static uint8_t tile;
+    static List empty_tiles;
+    empty_tiles.pointer = empty_tiles.data;
+
+    // Loop through the tilemap and append empty tiles to the empty_tiles list.
+    if (rLCDC & LCDCF_ON) {
+        // NOTE: If running while the LCD is on, try to run it as close as possible to scanline 0.
+        // Do not run while on VBlank.
+        for (; y < 20; y++) {
+            for (; x < 17; x++) {
+                tile_ptr = get_bkg_xy_addr(x, y);
+                while(!IS_IN_HBLANK) {}
+                tile = *tile_ptr;
+
+                if (tile == EMPTY) {
+                    *empty_tiles.pointer = (uint16_t)tile_ptr;
+                    empty_tiles.pointer++;
+                }
+            }
+        }
+    } else {
+        for (y = 0; y < 17; y++) {
+            for (x = 0; x < 20; x++) {
+                tile_ptr = get_bkg_xy_addr(x, y);
+                if (*tile_ptr == EMPTY) {
+                    *empty_tiles.pointer = (uint16_t)tile_ptr;
+                    empty_tiles.pointer++;
+                }
+            }
+        }
+    }
+    static uint16_t random_tile = 0;
+    random_tile = randw() % (empty_tiles.pointer - empty_tiles.data);
+    apple_position = (uint16_t)empty_tiles.data[random_tile];
+}
+
+static void update_apple_tile(void) {
+    SWITCH_TO_VRAM0;
+    *(uint8_t *)apple_position = APPLE;
+    SWITCH_TO_VRAM1;
+    *(uint8_t *)apple_position = objects_palette_id;
+    SWITCH_TO_VRAM0;
 }
 
 static inline void reset_level(void) {
@@ -201,11 +247,10 @@ static inline void reset_level(void) {
     snake_list.pointer++;
     *snake_list.pointer = (uint16_t)get_bkg_xy_addr(5, 13);
 
-
-    spawn_apple();
+    get_random_apple_position();
+    update_apple_tile();
     
     DISPLAY_ON;
-    
 }
 
 

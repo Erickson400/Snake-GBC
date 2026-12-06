@@ -13,6 +13,7 @@
 	.globl _get_bkg_xy_addr
 	.globl _display_off
 	.globl _vsync
+	.globl _randw
 	.globl _level
 ;--------------------------------------------------------
 ; special function registers
@@ -28,12 +29,24 @@ _apple_position:
 	.ds 2
 _snake_list:
 	.ds 602
-_spawn_apple_empty_tiles_10000_211:
+_get_random_apple_position_y_10001_215:
+	.ds 1
+_get_random_apple_position_x_10001_215:
+	.ds 1
+_get_random_apple_position_tile_ptr_10001_215:
+	.ds 2
+_get_random_apple_position_tile_10001_215:
+	.ds 1
+_get_random_apple_position_empty_tiles_10001_215:
 	.ds 602
+_get_random_apple_position_random_tile_10002_232:
+	.ds 2
 ;--------------------------------------------------------
 ; ram data
 ;--------------------------------------------------------
 	.area _INITIALIZED
+___EMU_PROFILER_INIT:
+	.ds 2
 _direction:
 	.ds 1
 ;--------------------------------------------------------
@@ -47,6 +60,16 @@ _direction:
 	.area _GSINIT
 	.area _GSFINAL
 	.area _GSINIT
+;src/level.c:159: static uint8_t y = 0;
+;src/level.c:160: static uint8_t x = 0;
+	xor	a, a
+	ld	(#_get_random_apple_position_y_10001_215), a
+	ld	(#_get_random_apple_position_x_10001_215),a
+;src/level.c:193: static uint16_t random_tile = 0;
+	xor	a, a
+	ld	hl, #_get_random_apple_position_random_tile_10002_232
+	ld	(hl+), a
+	ld	(hl), a
 ;--------------------------------------------------------
 ; Home
 ;--------------------------------------------------------
@@ -643,26 +666,248 @@ _set_tile_to_snake:
 	pop	hl
 	inc	sp
 	jp	(hl)
-;src/level.c:155: static void spawn_apple(void) {
+;src/level.c:155: static void get_random_apple_position(void) {
 ;	---------------------------------
-; Function spawn_apple
+; Function get_random_apple_position
 ; ---------------------------------
-_spawn_apple:
-;src/level.c:158: }
+_get_random_apple_position:
+;src/level.c:156: SWITCH_TO_VRAM0;
+	xor	a, a
+	ldh	(_VBK_REG + 0), a
+;src/level.c:157: DISPLAY_BKG_TILEMAP0;
+	ldh	a, (_LCDC_REG + 0)
+	and	a, #0xf7
+	ldh	(_LCDC_REG + 0), a
+;src/level.c:164: empty_tiles.pointer = empty_tiles.data;
+	ld	hl, #(_get_random_apple_position_empty_tiles_10001_215 + 600)
+	ld	(hl), #<(_get_random_apple_position_empty_tiles_10001_215)
+	inc	hl
+	ld	(hl), #>(_get_random_apple_position_empty_tiles_10001_215)
+;src/level.c:167: if (rLCDC & LCDCF_ON) {
+	ldh	a, (_LCDC_REG + 0)
+	rlca
+	jr	NC, 00113$
+00119$:
+;src/level.c:170: for (; y < 20; y++) {
+	ld	a, (#_get_random_apple_position_y_10001_215)
+	sub	a, #0x14
+	jp	NC, 00114$
+00116$:
+;src/level.c:171: for (; x < 17; x++) {
+	ld	hl, #_get_random_apple_position_x_10001_215
+	ld	a, (hl)
+	sub	a, #0x11
+	jr	NC, 00120$
+;src/level.c:172: tile_ptr = get_bkg_xy_addr(x, y);
+	ld	a, (_get_random_apple_position_y_10001_215)
+	ld	e, a
+	ld	a, (hl)
+	call	_get_bkg_xy_addr
+	ld	hl, #_get_random_apple_position_tile_ptr_10001_215
+	ld	a, c
+	ld	(hl+), a
+	ld	(hl), b
+;src/level.c:173: while(!IS_IN_HBLANK) {}
+00101$:
+	ldh	a, (_STAT_REG + 0)
+	and	a, #0x03
+	jr	NZ, 00101$
+;src/level.c:174: tile = *tile_ptr;
+	ld	a, (_get_random_apple_position_tile_ptr_10001_215)
+	ld	hl, #_get_random_apple_position_tile_ptr_10001_215 + 1
+	ld	h, (hl)
+	ld	l, a
+	ld	a, (hl)
+	ld	(#_get_random_apple_position_tile_10001_215),a
+;src/level.c:176: if (tile == EMPTY) {
+	ld	a, (#_get_random_apple_position_tile_10001_215)
+	sub	a, #0x02
+	jr	NZ, 00117$
+;src/level.c:177: *empty_tiles.pointer = (uint16_t)tile_ptr;
+	ld	hl, #(_get_random_apple_position_empty_tiles_10001_215 + 600)
+	ld	a, (hl+)
+	ld	c, a
+	ld	b, (hl)
+	ld	a, (_get_random_apple_position_tile_ptr_10001_215)
+	ld	e, a
+	ld	hl, #_get_random_apple_position_tile_ptr_10001_215 + 1
+	ld	d, (hl)
+	ld	a, e
+	ld	(bc), a
+	inc	bc
+	ld	a, d
+	ld	(bc), a
+;src/level.c:178: empty_tiles.pointer++;
+	ld	hl, #(_get_random_apple_position_empty_tiles_10001_215 + 600)
+	ld	a, (hl+)
+	ld	c, a
+	ld	b, (hl)
+	inc	bc
+	inc	bc
+	ld	hl, #(_get_random_apple_position_empty_tiles_10001_215 + 600)
+	ld	a, c
+	ld	(hl+), a
+	ld	(hl), b
+00117$:
+;src/level.c:171: for (; x < 17; x++) {
+	ld	hl, #_get_random_apple_position_x_10001_215
+	inc	(hl)
+	jr	00116$
+00120$:
+;src/level.c:170: for (; y < 20; y++) {
+	ld	hl, #_get_random_apple_position_y_10001_215
+	inc	(hl)
+	jr	00119$
+00113$:
+;src/level.c:183: for (y = 0; y < 17; y++) {
+	xor	a, a
+	ld	(#_get_random_apple_position_y_10001_215),a
+00123$:
+;src/level.c:184: for (x = 0; x < 20; x++) {
+	xor	a, a
+	ld	(#_get_random_apple_position_x_10001_215),a
+00121$:
+;src/level.c:185: tile_ptr = get_bkg_xy_addr(x, y);
+	ld	a, (_get_random_apple_position_y_10001_215)
+	ld	e, a
+	ld	a, (_get_random_apple_position_x_10001_215)
+	call	_get_bkg_xy_addr
+	ld	hl, #_get_random_apple_position_tile_ptr_10001_215
+	ld	a, c
+	ld	(hl+), a
+;src/level.c:186: if (*tile_ptr == EMPTY) {
+	ld	a, b
+	ld	(hl-), a
+	ld	l, (hl)
+	ld	a, (_get_random_apple_position_tile_ptr_10001_215 + 1)
+	ld	h, a
+	ld	a, (hl)
+	sub	a, #0x02
+	jr	NZ, 00122$
+;src/level.c:187: *empty_tiles.pointer = (uint16_t)tile_ptr;
+	ld	hl, #(_get_random_apple_position_empty_tiles_10001_215 + 600)
+	ld	a, (hl+)
+	ld	c, a
+	ld	b, (hl)
+	ld	a, (_get_random_apple_position_tile_ptr_10001_215)
+	ld	e, a
+	ld	hl, #_get_random_apple_position_tile_ptr_10001_215 + 1
+	ld	d, (hl)
+	ld	a, e
+	ld	(bc), a
+	inc	bc
+	ld	a, d
+	ld	(bc), a
+;src/level.c:188: empty_tiles.pointer++;
+	ld	hl, #(_get_random_apple_position_empty_tiles_10001_215 + 600)
+	ld	a, (hl+)
+	ld	c, a
+	ld	b, (hl)
+	inc	bc
+	inc	bc
+	ld	hl, #(_get_random_apple_position_empty_tiles_10001_215 + 600)
+	ld	a, c
+	ld	(hl+), a
+	ld	(hl), b
+00122$:
+;src/level.c:184: for (x = 0; x < 20; x++) {
+	ld	hl, #_get_random_apple_position_x_10001_215
+	inc	(hl)
+	ld	a, (hl)
+	sub	a, #0x14
+	jr	C, 00121$
+;src/level.c:183: for (y = 0; y < 17; y++) {
+	ld	hl, #_get_random_apple_position_y_10001_215
+	inc	(hl)
+	ld	a, (hl)
+	sub	a, #0x11
+	jr	C, 00123$
+00114$:
+;src/level.c:194: random_tile = randw() % (empty_tiles.pointer - empty_tiles.data);
+	call	_randw
+	ld	c, e
+	ld	b, d
+	ld	hl, #(_get_random_apple_position_empty_tiles_10001_215 + 600)
+	ld	a,	(hl+)
+	ld	h, (hl)
+	sub	a, #<(_get_random_apple_position_empty_tiles_10001_215)
+	ld	l, a
+	ld	a, h
+	sbc	a, #>(_get_random_apple_position_empty_tiles_10001_215)
+	ld	h, a
+	sra	h
+	rr	l
+	ld	e, c
+	ld	d, b
+	ld	c, l
+	ld	b, h
+	call	__moduint
+	ld	hl, #_get_random_apple_position_random_tile_10002_232
+	ld	a, c
+	ld	(hl+), a
+;src/level.c:195: apple_position = (uint16_t)empty_tiles.data[random_tile];
+	ld	a, b
+	ld	(hl-), a
+	ld	a, (hl+)
+	ld	c, (hl)
+	add	a, a
+	rl	c
+	ld	l, a
+	ld	h, c
+	ld	de, #_get_random_apple_position_empty_tiles_10001_215
+	add	hl, de
+	ld	e, l
+	ld	d, h
+	ld	a, (de)
+	ld	hl, #_apple_position
+	ld	(hl+), a
+	inc	de
+	ld	a, (de)
+	ld	(hl), a
+;src/level.c:196: }
 	ret
-;src/level.c:160: static inline void reset_level(void) {
+;src/level.c:198: static void update_apple_tile(void) {
+;	---------------------------------
+; Function update_apple_tile
+; ---------------------------------
+_update_apple_tile:
+;src/level.c:199: SWITCH_TO_VRAM0;
+	xor	a, a
+	ldh	(_VBK_REG + 0), a
+;src/level.c:200: *(uint8_t *)apple_position = APPLE;
+	ld	a, (_apple_position)
+	ld	l, a
+	ld	a, (_apple_position + 1)
+	ld	h, a
+	ld	(hl), #0x20
+;src/level.c:201: SWITCH_TO_VRAM1;
+	ld	a, #0x01
+	ldh	(_VBK_REG + 0), a
+;src/level.c:202: *(uint8_t *)apple_position = objects_palette_id;
+	ld	a, (_apple_position)
+	ld	c, a
+	ld	hl, #_apple_position + 1
+	ld	b, (hl)
+	ld	a, (_objects_palette_id)
+	ld	(bc), a
+;src/level.c:203: SWITCH_TO_VRAM0;
+	xor	a, a
+	ldh	(_VBK_REG + 0), a
+;src/level.c:204: }
+	ret
+;src/level.c:207: static inline void reset_level(void) {
 ;	---------------------------------
 ; Function reset_level
 ; ---------------------------------
 _reset_level:
-;src/level.c:161: vsync();
+;src/level.c:208: vsync();
 	call	_vsync
-;src/level.c:162: DISPLAY_OFF;
+;src/level.c:209: DISPLAY_OFF;
 	call	_display_off
-;src/level.c:165: SWITCH_TO_VRAM0;
+;src/level.c:212: SWITCH_TO_VRAM0;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:166: vmemset((void*)VRAM_TILEMAP0, 0, 1024);
+;src/level.c:213: vmemset((void*)VRAM_TILEMAP0, 0, 1024);
 	ld	de, #0x0400
 	push	de
 	xor	a, a
@@ -672,15 +917,15 @@ _reset_level:
 	push	de
 	call	_vmemset
 	add	sp, #5
-;src/level.c:167: DISPLAY_BKG_TILEDATA_BLOCKS01;
+;src/level.c:214: DISPLAY_BKG_TILEDATA_BLOCKS01;
 	ldh	a, (_LCDC_REG + 0)
 	or	a, #0x10
 	ldh	(_LCDC_REG + 0), a
-;src/level.c:168: DISPLAY_BKG_TILEMAP0;
+;src/level.c:215: DISPLAY_BKG_TILEMAP0;
 	ldh	a, (_LCDC_REG + 0)
 	and	a, #0xf7
 	ldh	(_LCDC_REG + 0), a
-;src/level.c:169: set_bkg_tiles(0, 0, 20, 18, level_tilemap);
+;src/level.c:216: set_bkg_tiles(0, 0, 20, 18, level_tilemap);
 	ld	de, #_level_tilemap
 	push	de
 	ld	hl, #0x1214
@@ -690,10 +935,10 @@ _reset_level:
 	push	af
 	call	_set_bkg_tiles
 	add	sp, #6
-;src/level.c:170: SWITCH_TO_VRAM1;
+;src/level.c:217: SWITCH_TO_VRAM1;
 	ld	a, #0x01
 	ldh	(_VBK_REG + 0), a
-;src/level.c:171: vmemset((void*)VRAM_ATTRIBUTEMAP0, BKGF_BANK0 | level_palette_id, 1024);
+;src/level.c:218: vmemset((void*)VRAM_ATTRIBUTEMAP0, BKGF_BANK0 | level_palette_id, 1024);
 	ld	a, (_level_palette_id)
 	ld	de, #0x0400
 	push	de
@@ -703,7 +948,7 @@ _reset_level:
 	push	de
 	call	_vmemset
 	add	sp, #5
-;src/level.c:174: set_bkg_attribute_xy(6,  17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:221: set_bkg_attribute_xy(6,  17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -718,7 +963,7 @@ _reset_level:
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:175: set_bkg_attribute_xy(7,  17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:222: set_bkg_attribute_xy(7,  17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -733,7 +978,7 @@ _reset_level:
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:176: set_bkg_attribute_xy(8,  17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:223: set_bkg_attribute_xy(8,  17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -748,7 +993,7 @@ _reset_level:
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:177: set_bkg_attribute_xy(16, 17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:224: set_bkg_attribute_xy(16, 17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -763,7 +1008,7 @@ _reset_level:
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:178: set_bkg_attribute_xy(17, 17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:225: set_bkg_attribute_xy(17, 17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -778,7 +1023,7 @@ _reset_level:
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:179: set_bkg_attribute_xy(18, 17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:226: set_bkg_attribute_xy(18, 17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -793,13 +1038,13 @@ _reset_level:
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:182: SWITCH_TO_VRAM0;
+;src/level.c:229: SWITCH_TO_VRAM0;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:183: ENABLE_RAM;
+;src/level.c:230: ENABLE_RAM;
 	ld	hl, #_rRAMG
 	ld	(hl), #0x0a
-;src/level.c:184: set_bkg_tile_xy(6, 17, ((saved_data.hiscore >> 8) & 0xF) + 128);
+;src/level.c:231: set_bkg_tile_xy(6, 17, ((saved_data.hiscore >> 8) & 0xF) + 128);
 	ld	hl, #(_saved_data + 4)
 	ld	a, (hl+)
 	ld	a, (hl)
@@ -810,7 +1055,7 @@ _reset_level:
 	ld	e, #0x11
 	ld	a, #0x06
 	call	_set_bkg_tile_xy
-;src/level.c:185: set_bkg_tile_xy(7, 17, ((saved_data.hiscore >> 4) & 0xF) + 128);
+;src/level.c:232: set_bkg_tile_xy(7, 17, ((saved_data.hiscore >> 4) & 0xF) + 128);
 	ld	hl, #(_saved_data + 4)
 	ld	a,	(hl+)
 	ld	h, (hl)
@@ -827,7 +1072,7 @@ _reset_level:
 	ld	e, #0x11
 	ld	a, #0x07
 	call	_set_bkg_tile_xy
-;src/level.c:186: set_bkg_tile_xy(8, 17, (saved_data.hiscore & 0xF) + 128);
+;src/level.c:233: set_bkg_tile_xy(8, 17, (saved_data.hiscore & 0xF) + 128);
 	ld	a, (#(_saved_data + 4) + 0)
 	and	a, #0x0f
 	add	a, #0x80
@@ -836,42 +1081,42 @@ _reset_level:
 	ld	e, #0x11
 	ld	a, #0x08
 	call	_set_bkg_tile_xy
-;src/level.c:187: DISABLE_RAM;
-;src/level.c:190: score = 0;
+;src/level.c:234: DISABLE_RAM;
+;src/level.c:237: score = 0;
 	xor	a, a
 	ld	(#_rRAMG), a
 	ld	hl, #_score
 	ld	(hl+), a
 	ld	(hl), a
-;src/level.c:191: update_score_digits();
+;src/level.c:238: update_score_digits();
 	call	_update_score_digits
-;src/level.c:194: set_tile_to_snake(5, 13, TAIL_RIGHT);
+;src/level.c:241: set_tile_to_snake(5, 13, TAIL_RIGHT);
 	ld	a, #0x04
 	push	af
 	inc	sp
 	ld	e, #0x0d
 	ld	a, #0x05
 	call	_set_tile_to_snake
-;src/level.c:195: set_tile_to_snake(6, 13, BODY_RIGHT);
+;src/level.c:242: set_tile_to_snake(6, 13, BODY_RIGHT);
 	ld	a, #0x08
 	push	af
 	inc	sp
 	ld	e, #0x0d
 	ld	a, #0x06
 	call	_set_tile_to_snake
-;src/level.c:196: set_tile_to_snake(7, 13, HEAD_RIGHT);
+;src/level.c:243: set_tile_to_snake(7, 13, HEAD_RIGHT);
 	xor	a, a
 	push	af
 	inc	sp
 	ld	e, #0x0d
 	ld	a, #0x07
 	call	_set_tile_to_snake
-;src/level.c:197: snake_list.pointer = snake_list.data;
+;src/level.c:244: snake_list.pointer = snake_list.data;
 	ld	hl, #(_snake_list + 600)
 	ld	(hl), #<(_snake_list)
 	inc	hl
 	ld	(hl), #>(_snake_list)
-;src/level.c:198: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(7, 13);
+;src/level.c:245: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(7, 13);
 	ld	e, #0x0d
 	ld	a, #0x07
 	call	_get_bkg_xy_addr
@@ -879,7 +1124,7 @@ _reset_level:
 	ld	a, c
 	ld	(hl+), a
 	ld	(hl), b
-;src/level.c:199: snake_list.pointer++;
+;src/level.c:246: snake_list.pointer++;
 	ld	hl, #(_snake_list + 600)
 	ld	a, (hl+)
 	ld	c, a
@@ -890,7 +1135,7 @@ _reset_level:
 	ld	a, c
 	ld	(hl+), a
 	ld	(hl), b
-;src/level.c:200: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(6, 13);
+;src/level.c:247: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(6, 13);
 	push	bc
 	ld	e, #0x0d
 	ld	a, #0x06
@@ -903,7 +1148,7 @@ _reset_level:
 	inc	bc
 	ld	a, d
 	ld	(bc), a
-;src/level.c:201: snake_list.pointer++;
+;src/level.c:248: snake_list.pointer++;
 	ld	hl, #(_snake_list + 600)
 	ld	a, (hl+)
 	ld	c, a
@@ -914,7 +1159,7 @@ _reset_level:
 	ld	a, c
 	ld	(hl+), a
 	ld	(hl), b
-;src/level.c:202: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(5, 13);
+;src/level.c:249: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(5, 13);
 	push	bc
 	ld	e, #0x0d
 	ld	a, #0x05
@@ -927,27 +1172,29 @@ _reset_level:
 	inc	bc
 	ld	a, d
 	ld	(bc), a
-;src/level.c:205: spawn_apple();
-	call	_spawn_apple
-;src/level.c:207: DISPLAY_ON;
+;src/level.c:251: get_random_apple_position();
+	call	_get_random_apple_position
+;src/level.c:252: update_apple_tile();
+	call	_update_apple_tile
+;src/level.c:254: DISPLAY_ON;
 	ldh	a, (_LCDC_REG + 0)
 	or	a, #0x80
 	ldh	(_LCDC_REG + 0), a
-;src/level.c:209: }
+;src/level.c:256: }
 	ret
-;src/level.c:213: inline void level(void) {
+;src/level.c:260: inline void level(void) {
 ;	---------------------------------
 ; Function level
 ; ---------------------------------
 _level::
-;src/level.c:161: vsync();
+;src/level.c:208: vsync();
 	call	_vsync
-;src/level.c:162: DISPLAY_OFF;
+;src/level.c:209: DISPLAY_OFF;
 	call	_display_off
-;src/level.c:165: SWITCH_TO_VRAM0;
+;src/level.c:212: SWITCH_TO_VRAM0;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:166: vmemset((void*)VRAM_TILEMAP0, 0, 1024);
+;src/level.c:213: vmemset((void*)VRAM_TILEMAP0, 0, 1024);
 	ld	de, #0x0400
 	push	de
 	xor	a, a
@@ -957,15 +1204,15 @@ _level::
 	push	de
 	call	_vmemset
 	add	sp, #5
-;src/level.c:167: DISPLAY_BKG_TILEDATA_BLOCKS01;
+;src/level.c:214: DISPLAY_BKG_TILEDATA_BLOCKS01;
 	ldh	a, (_LCDC_REG + 0)
 	or	a, #0x10
 	ldh	(_LCDC_REG + 0), a
-;src/level.c:168: DISPLAY_BKG_TILEMAP0;
+;src/level.c:215: DISPLAY_BKG_TILEMAP0;
 	ldh	a, (_LCDC_REG + 0)
 	and	a, #0xf7
 	ldh	(_LCDC_REG + 0), a
-;src/level.c:169: set_bkg_tiles(0, 0, 20, 18, level_tilemap);
+;src/level.c:216: set_bkg_tiles(0, 0, 20, 18, level_tilemap);
 	ld	de, #_level_tilemap
 	push	de
 	ld	hl, #0x1214
@@ -975,10 +1222,10 @@ _level::
 	push	af
 	call	_set_bkg_tiles
 	add	sp, #6
-;src/level.c:170: SWITCH_TO_VRAM1;
+;src/level.c:217: SWITCH_TO_VRAM1;
 	ld	a, #0x01
 	ldh	(_VBK_REG + 0), a
-;src/level.c:171: vmemset((void*)VRAM_ATTRIBUTEMAP0, BKGF_BANK0 | level_palette_id, 1024);
+;src/level.c:218: vmemset((void*)VRAM_ATTRIBUTEMAP0, BKGF_BANK0 | level_palette_id, 1024);
 	ld	a, (_level_palette_id)
 	ld	de, #0x0400
 	push	de
@@ -988,7 +1235,7 @@ _level::
 	push	de
 	call	_vmemset
 	add	sp, #5
-;src/level.c:174: set_bkg_attribute_xy(6,  17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:221: set_bkg_attribute_xy(6,  17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -1003,7 +1250,7 @@ _level::
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:175: set_bkg_attribute_xy(7,  17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:222: set_bkg_attribute_xy(7,  17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -1018,7 +1265,7 @@ _level::
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:176: set_bkg_attribute_xy(8,  17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:223: set_bkg_attribute_xy(8,  17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -1033,7 +1280,7 @@ _level::
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:177: set_bkg_attribute_xy(16, 17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:224: set_bkg_attribute_xy(16, 17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -1048,7 +1295,7 @@ _level::
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:178: set_bkg_attribute_xy(17, 17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:225: set_bkg_attribute_xy(17, 17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -1063,7 +1310,7 @@ _level::
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:179: set_bkg_attribute_xy(18, 17, BKGF_BANK0 | digit_level_palette_id);
+;src/level.c:226: set_bkg_attribute_xy(18, 17, BKGF_BANK0 | digit_level_palette_id);
 	ld	a, (_digit_level_palette_id)
 	ld	b, a
 ;/home/eric/bin/gbdk/include/gb/gb.h:1423: VBK_REG = VBK_ATTRIBUTES;
@@ -1078,13 +1325,13 @@ _level::
 ;/home/eric/bin/gbdk/include/gb/gb.h:1425: VBK_REG = VBK_TILES;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:182: SWITCH_TO_VRAM0;
+;src/level.c:229: SWITCH_TO_VRAM0;
 	xor	a, a
 	ldh	(_VBK_REG + 0), a
-;src/level.c:183: ENABLE_RAM;
+;src/level.c:230: ENABLE_RAM;
 	ld	hl, #_rRAMG
 	ld	(hl), #0x0a
-;src/level.c:184: set_bkg_tile_xy(6, 17, ((saved_data.hiscore >> 8) & 0xF) + 128);
+;src/level.c:231: set_bkg_tile_xy(6, 17, ((saved_data.hiscore >> 8) & 0xF) + 128);
 	ld	hl, #(_saved_data + 4)
 	ld	a, (hl+)
 	ld	a, (hl)
@@ -1095,7 +1342,7 @@ _level::
 	ld	e, #0x11
 	ld	a, #0x06
 	call	_set_bkg_tile_xy
-;src/level.c:185: set_bkg_tile_xy(7, 17, ((saved_data.hiscore >> 4) & 0xF) + 128);
+;src/level.c:232: set_bkg_tile_xy(7, 17, ((saved_data.hiscore >> 4) & 0xF) + 128);
 	ld	hl, #(_saved_data + 4)
 	ld	a,	(hl+)
 	ld	h, (hl)
@@ -1112,7 +1359,7 @@ _level::
 	ld	e, #0x11
 	ld	a, #0x07
 	call	_set_bkg_tile_xy
-;src/level.c:186: set_bkg_tile_xy(8, 17, (saved_data.hiscore & 0xF) + 128);
+;src/level.c:233: set_bkg_tile_xy(8, 17, (saved_data.hiscore & 0xF) + 128);
 	ld	a, (#(_saved_data + 4) + 0)
 	and	a, #0x0f
 	add	a, #0x80
@@ -1121,42 +1368,42 @@ _level::
 	ld	e, #0x11
 	ld	a, #0x08
 	call	_set_bkg_tile_xy
-;src/level.c:187: DISABLE_RAM;
-;src/level.c:190: score = 0;
+;src/level.c:234: DISABLE_RAM;
+;src/level.c:237: score = 0;
 	xor	a, a
 	ld	(#_rRAMG), a
 	ld	hl, #_score
 	ld	(hl+), a
 	ld	(hl), a
-;src/level.c:191: update_score_digits();
+;src/level.c:238: update_score_digits();
 	call	_update_score_digits
-;src/level.c:194: set_tile_to_snake(5, 13, TAIL_RIGHT);
+;src/level.c:241: set_tile_to_snake(5, 13, TAIL_RIGHT);
 	ld	a, #0x04
 	push	af
 	inc	sp
 	ld	e, #0x0d
 	ld	a, #0x05
 	call	_set_tile_to_snake
-;src/level.c:195: set_tile_to_snake(6, 13, BODY_RIGHT);
+;src/level.c:242: set_tile_to_snake(6, 13, BODY_RIGHT);
 	ld	a, #0x08
 	push	af
 	inc	sp
 	ld	e, #0x0d
 	ld	a, #0x06
 	call	_set_tile_to_snake
-;src/level.c:196: set_tile_to_snake(7, 13, HEAD_RIGHT);
+;src/level.c:243: set_tile_to_snake(7, 13, HEAD_RIGHT);
 	xor	a, a
 	push	af
 	inc	sp
 	ld	e, #0x0d
 	ld	a, #0x07
 	call	_set_tile_to_snake
-;src/level.c:197: snake_list.pointer = snake_list.data;
+;src/level.c:244: snake_list.pointer = snake_list.data;
 	ld	hl, #(_snake_list + 600)
 	ld	(hl), #<(_snake_list)
 	inc	hl
 	ld	(hl), #>(_snake_list)
-;src/level.c:198: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(7, 13);
+;src/level.c:245: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(7, 13);
 	ld	e, #0x0d
 	ld	a, #0x07
 	call	_get_bkg_xy_addr
@@ -1164,7 +1411,7 @@ _level::
 	ld	a, c
 	ld	(hl+), a
 	ld	(hl), b
-;src/level.c:199: snake_list.pointer++;
+;src/level.c:246: snake_list.pointer++;
 	ld	hl, #(_snake_list + 600)
 	ld	a, (hl+)
 	ld	c, a
@@ -1175,7 +1422,7 @@ _level::
 	ld	a, c
 	ld	(hl+), a
 	ld	(hl), b
-;src/level.c:200: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(6, 13);
+;src/level.c:247: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(6, 13);
 	push	bc
 	ld	e, #0x0d
 	ld	a, #0x06
@@ -1188,7 +1435,7 @@ _level::
 	inc	bc
 	ld	a, d
 	ld	(bc), a
-;src/level.c:201: snake_list.pointer++;
+;src/level.c:248: snake_list.pointer++;
 	ld	hl, #(_snake_list + 600)
 	ld	a, (hl+)
 	ld	c, a
@@ -1199,7 +1446,7 @@ _level::
 	ld	a, c
 	ld	(hl+), a
 	ld	(hl), b
-;src/level.c:202: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(5, 13);
+;src/level.c:249: *snake_list.pointer = (uint16_t)get_bkg_xy_addr(5, 13);
 	push	bc
 	ld	e, #0x0d
 	ld	a, #0x05
@@ -1212,19 +1459,23 @@ _level::
 	inc	bc
 	ld	a, d
 	ld	(bc), a
-;src/level.c:205: spawn_apple();
-	call	_spawn_apple
-;src/level.c:207: DISPLAY_ON;
+;src/level.c:251: get_random_apple_position();
+	call	_get_random_apple_position
+;src/level.c:252: update_apple_tile();
+	call	_update_apple_tile
+;src/level.c:254: DISPLAY_ON;
 	ldh	a, (_LCDC_REG + 0)
 	or	a, #0x80
 	ldh	(_LCDC_REG + 0), a
-;src/level.c:217: while (true) vsync();
+;src/level.c:264: while (true) vsync();
 00102$:
 	call	_vsync
-;src/level.c:218: }
+;src/level.c:265: }
 	jr	00102$
 	.area _CODE
 	.area _INITIALIZER
+__xinit____EMU_PROFILER_INIT:
+	.dw _EMU_profiler_message
 __xinit__direction:
 	.db #0x00	; 0
 	.area _CABS (ABS)

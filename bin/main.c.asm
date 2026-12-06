@@ -36,14 +36,16 @@
 ; ram data
 ;--------------------------------------------------------
 	.area _DATA
-_title_is_start_visible_10001_170:
+_title_is_start_visible_10001_173:
 	.ds 1
-_main_is_start_visible_60000_239:
+_main_is_start_visible_60000_242:
 	.ds 1
 ;--------------------------------------------------------
 ; ram data
 ;--------------------------------------------------------
 	.area _INITIALIZED
+___EMU_PROFILER_INIT:
+	.ds 2
 ;--------------------------------------------------------
 ; absolute external ram data
 ;--------------------------------------------------------
@@ -56,10 +58,10 @@ _main_is_start_visible_60000_239:
 	.area _GSFINAL
 	.area _GSINIT
 ;src/main.c:112: static bool is_start_visible = true;
-	ld	hl, #_title_is_start_visible_10001_170
+	ld	hl, #_title_is_start_visible_10001_173
 	ld	(hl), #0x01
 ;src/main.c:112: static bool is_start_visible = true;
-	ld	hl, #_main_is_start_visible_60000_239
+	ld	hl, #_main_is_start_visible_60000_242
 	ld	(hl), #0x01
 ;--------------------------------------------------------
 ; Home
@@ -480,7 +482,7 @@ _fade_in_title:
 	xor	a, a
 	ldh	(_SCY_REG + 0), a
 ;src/main.c:78: set_bkg_palette(2, 1, black_palette);
-	ld	de, #_fade_in_title_black_palette_10001_157
+	ld	de, #_fade_in_title_black_palette_10001_160
 	push	de
 	ld	hl, #0x102
 	push	hl
@@ -513,7 +515,7 @@ _fade_in_title:
 	inc	c
 ;src/main.c:87: }
 	jr	00104$
-_fade_in_title_black_palette_10001_157:
+_fade_in_title_black_palette_10001_160:
 	.dw #0x0000
 	.dw #0x0000
 	.dw #0x0000
@@ -681,7 +683,7 @@ _title:
 	jr	00120$
 00106$:
 ;src/main.c:124: if (is_start_visible) {
-	ld	hl, #_title_is_start_visible_10001_170
+	ld	hl, #_title_is_start_visible_10001_173
 	bit	0, (hl)
 	jr	Z, 00108$
 ;src/main.c:125: set_bkg_palette_entry(title_palette_id, 3, RGB_WHITE);
@@ -705,7 +707,7 @@ _title:
 	add	sp, #4
 00109$:
 ;src/main.c:129: is_start_visible = !is_start_visible;
-	ld	hl, #_title_is_start_visible_10001_170
+	ld	hl, #_title_is_start_visible_10001_173
 	ld	a, (hl)
 	xor	a, #0x01
 	ld	(hl), a
@@ -1139,7 +1141,7 @@ _main::
 	xor	a, a
 	ldh	(_SCY_REG + 0), a
 ;src/main.c:78: set_bkg_palette(2, 1, black_palette);
-	ld	de, #_main_black_palette_60000_220
+	ld	de, #_main_black_palette_60000_223
 	push	de
 	ld	hl, #0x102
 	push	hl
@@ -1330,7 +1332,7 @@ _main::
 	jr	00144$
 00124$:
 ;src/main.c:124: if (is_start_visible) {
-	ld	hl, #_main_is_start_visible_60000_239
+	ld	hl, #_main_is_start_visible_60000_242
 	bit	0, (hl)
 	jr	Z, 00126$
 ;src/main.c:125: set_bkg_palette_entry(title_palette_id, 3, RGB_WHITE);
@@ -1354,7 +1356,7 @@ _main::
 	add	sp, #4
 00127$:
 ;src/main.c:129: is_start_visible = !is_start_visible;
-	ld	hl, #_main_is_start_visible_60000_239
+	ld	hl, #_main_is_start_visible_60000_242
 	ld	a, (hl)
 	xor	a, #0x01
 	ld	(hl), a
@@ -1370,11 +1372,13 @@ _main::
 	inc	sp
 	inc	sp
 	ret
-_main_black_palette_60000_220:
+_main_black_palette_60000_223:
 	.dw #0x0000
 	.dw #0x0000
 	.dw #0x0000
 	.dw #0x0000
 	.area _CODE
 	.area _INITIALIZER
+__xinit____EMU_PROFILER_INIT:
+	.dw _EMU_profiler_message
 	.area _CABS (ABS)
