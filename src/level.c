@@ -39,30 +39,31 @@ typedef enum {
 } SnakeTileType;
 
 typedef struct {
-    uint16_t data[300];
-    uint16_t * pointer;
-} List;
+    Direction snake_direction;
+    uint8_t * body[300];     // Tiles the snake occupies.The head is index 0, and tail is length - 1.
+    uint16_t length;
+    uint16_t score;
+} Snake;
 
 extern const uint8_t level_palette_id;
 extern const uint8_t digit_level_palette_id;
 extern const uint8_t objects_palette_id;
-static uint16_t score;
-static Direction direction = RIGHT;
-static uint16_t apple_position; // Address of the apple tile.
-static List snake_list;         // Tiles the snake occupies. The head is index 0, and tail is .pointer.
+
+static Snake snake;
+static uint16_t apple_address;
 
 static void update_score_digits(void);
 static void set_tile_to_empty(uint8_t x, uint8_t y);
 static void set_tile_to_apple(uint8_t x, uint8_t y);
 static void set_tile_to_snake(uint8_t x, uint8_t y, const SnakeTileType snake_tile);
 static inline void reset_level(void);
-static void spawn_apple(void);
+static void update_apple(void);
 
 static void update_score_digits(void) {
     SWITCH_TO_VRAM0;
-    set_bkg_tile_xy(16, 17, ((score >> 8) & 0xF) + 128);
-    set_bkg_tile_xy(17, 17, ((score >> 4) & 0xF) + 128);
-    set_bkg_tile_xy(18, 17, (score & 0xF) + 128);
+    set_bkg_tile_xy(16, 17, ((snake.score >> 8) & 0xF) + 128);
+    set_bkg_tile_xy(17, 17, ((snake.score >> 4) & 0xF) + 128);
+    set_bkg_tile_xy(18, 17, (snake.score & 0xF) + 128);
 }
 
 static void set_tile_to_empty(uint8_t x, uint8_t y) {
@@ -151,7 +152,7 @@ static void set_tile_to_snake(uint8_t x, uint8_t y, const SnakeTileType snake_ti
             break;
     }
 }
-
+/*
 static void get_random_apple_position(void) {
     SWITCH_TO_VRAM0;
     DISPLAY_BKG_TILEMAP0;
@@ -179,27 +180,18 @@ static void get_random_apple_position(void) {
                 }
             }
         }
-    } else {
-        for (y = 0; y < 17; y++) {
-            for (x = 0; x < 20; x++) {
-                tile_ptr = get_bkg_xy_addr(x, y);
-                if (*tile_ptr == EMPTY) {
-                    *empty_tiles.pointer = (uint16_t)tile_ptr;
-                    empty_tiles.pointer++;
-                }
-            }
-        }
     }
     static uint16_t random_tile = 0;
     random_tile = randw() % (empty_tiles.pointer - empty_tiles.data);
     apple_position = (uint16_t)empty_tiles.data[random_tile];
 }
+*/
 
-static void update_apple_tile(void) {
+static void update_apple(void) {
     SWITCH_TO_VRAM0;
-    *(uint8_t *)apple_position = APPLE;
+    *(uint8_t *)apple_address = APPLE;
     SWITCH_TO_VRAM1;
-    *(uint8_t *)apple_position = objects_palette_id;
+    *(uint8_t *)apple_address = objects_palette_id;
     SWITCH_TO_VRAM0;
 }
 
@@ -233,22 +225,38 @@ static inline void reset_level(void) {
     DISABLE_RAM;
 
     // Render score
-    score = 0;
+    snake.score = 0;
     update_score_digits();
 
     // Place snake tiles.
     set_tile_to_snake(5, 13, TAIL_RIGHT);
     set_tile_to_snake(6, 13, BODY_RIGHT);
     set_tile_to_snake(7, 13, HEAD_RIGHT);
-    snake_list.pointer = snake_list.data;
-    *snake_list.pointer = (uint16_t)get_bkg_xy_addr(7, 13);
-    snake_list.pointer++;
-    *snake_list.pointer = (uint16_t)get_bkg_xy_addr(6, 13);
-    snake_list.pointer++;
-    *snake_list.pointer = (uint16_t)get_bkg_xy_addr(5, 13);
+    snake.length = 0;
+    *snake.body[snake.length] = (uint16_t)get_bkg_xy_addr(7, 13);
+    snake.length++;
+    *snake.body[snake.length]  = (uint16_t)get_bkg_xy_addr(6, 13);
+    snake.length++;
+    *snake.body[snake.length]  = (uint16_t)get_bkg_xy_addr(5, 13);
 
-    get_random_apple_position();
-    update_apple_tile();
+    // Spawn apple
+    uint8_t y = 0;
+    uint8_t x = 0;
+    uint8_t * empty_tiles[300];
+    uint8_t * empty_tiles_ptr = empty_tiles;
+    uint8_t * tile_ptr;
+    for (y = 0; y < 17; y++) {
+        for (x = 0; x < 20; x++) {
+            tile_ptr = get_bkg_xy_addr(x, y);
+            if (*tile_ptr == EMPTY) {
+                *empty_tiles_ptr = tile_ptr;
+                empty_tiles_ptr++;
+            }
+        }
+    }
+    uint16_t random_tile = (uint16_t)empty_tiles[randw() % (empty_tiles_ptr - empty_tiles)];
+    apple_address = random_tile;
+    update_apple();
     
     DISPLAY_ON;
 }
